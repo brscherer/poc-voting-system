@@ -1,0 +1,266 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Header from '../../components/astro/Header.astro';
+import VotingPanel from '../../components/react/VotingPanel';
+import RealtimeResults from '../../components/react/RealtimeResults';
+
+export function getStaticPaths() {
+  return [
+    { params: { id: "1" }},
+  ];
+}
+
+
+const { id } = Astro.params;
+
+// Fetch election data at build time (SSG) or request time (SSR)
+const API_URL = import.meta.env.PUBLIC_API_URL || 'https://api.voting.example.com';
+
+let election = null;
+let error = null;
+let hasVoted = false;
+
+try {
+  const response = await fetch(`${API_URL}/elections/${id}`);
+  if (response.ok) {
+    election = await response.json();
+    
+    // Check if user has voted (if authenticated)
+    // For now, we'll use a client-side check
+  } else {
+    error = 'Election not found';
+  }
+} catch (err) {
+  console.error('Failed to fetch election:', err);
+  error = 'Failed to load election data';
+}
+
+// If election not found, show 404
+if (!election) {
+  return Astro.redirect('/404');
+}
+
+const isActive = election.status === 'active';
+const isClosed = election.status === 'closed';
+const isUpcoming = election.status === 'upcoming';
+---
+
+<Layout 
+  title={`${election.title} - Voting System`}
+  description={election.description}
+>
+  <Header title="Voting System" />
+  
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    
+    <!-- Election Header -->
+    <div class="bg-white rounded-lg shadow-md p-8 mb-8">
+      <div class="flex items-start justify-between mb-6">
+        <div>
+          <h1 class="text-4xl font-bold text-gray-900 mb-3">
+            {election.title}
+          </h1>
+          <p class="text-lg text-gray-600 max-w-3xl">
+            {election.description}
+          </p>
+        </div>
+        
+        <div class="flex flex-col items-end gap-2">
+          {isActive && (
+            <span class="inline-flex items-center px-4 py-2 rounded-full text-sm font-medium bg-green-100 text-green-800">
+              <span class="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></span>
+              Active
+            </span>
+          )}
+          {isClosed && (
+            <span class="inline-flex items-center px-4 py-2 rounded-full text-sm font-medium bg-gray-100 text-gray-800">
+              Closed
+            </span>
+          )}
+          {isUpcoming && (
+            <span class="inline-flex items-center px-4 py-2 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
+              Upcoming
+            </span>
+          )}
+        </div>
+      </div>
+
+      <!-- Election Metadata -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-6 border-t border-gray-200">
+        <div>
+          <div class="text-sm text-gray-600 mb-1">Start Date</div>
+          <div class="text-lg font-semibold text-gray-900">
+            {new Date(election.startDate).toLocaleDateString('en-US', {
+              month: 'long',
+              day: 'numeric',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit'
+            })}
+          </div>
+        </div>
+        
+        <div>
+          <div class="text-sm text-gray-600 mb-1">End Date</div>
+          <div class="text-lg font-semibold text-gray-900">
+            {new Date(election.endDate).toLocaleDateString('en-US', {
+              month: 'long',
+              day: 'numeric',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit'
+            })}
+          </div>
+        </div>
+        
+        <div>
+          <div class="text-sm text-gray-600 mb-1">Candidates</div>
+          <div class="text-lg font-semibold text-gray-900">
+            {election.candidates.length} candidates
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Status Messages -->
+    {isUpcoming && (
+      <div class="bg-blue-50 border-l-4 border-blue-500 p-6 rounded mb-8">
+        <div class="flex items-center">
+          <svg class="w-6 h-6 text-blue-500 mr-3" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd" />
+          </svg>
+          <div>
+            <h3 class="text-lg font-bold text-blue-900 mb-1">
+              Election Opening Soon
+            </h3>
+            <p class="text-blue-700">
+              This election will open on {new Date(election.startDate).toLocaleDateString()}. Check back then to cast your vote!
+            </p>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {isClosed && (
+      <div class="bg-gray-50 border-l-4 border-gray-500 p-6 rounded mb-8">
+        <div class="flex items-center">
+          <svg class="w-6 h-6 text-gray-500 mr-3" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
+          </svg>
+          <div>
+            <h3 class="text-lg font-bold text-gray-900 mb-1">
+              Election Closed
+            </h3>
+            <p class="text-gray-700">
+              This election closed on {new Date(election.endDate).toLocaleDateString()}. View the final results below.
+            </p>
+          </div>
+        </div>
+      </div>
+    )}
+
+    <!-- Main Content Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      
+      <!-- Left Column: Voting Panel -->
+      <div>
+        {isActive ? (
+          <div class="bg-white rounded-lg shadow-md p-8">
+            <h2 class="text-2xl font-bold text-gray-900 mb-6">Cast Your Vote</h2>
+            
+            <!-- React Component: Voting Panel with useOptimistic -->
+            <VotingPanel 
+              client:load
+              electionId={id}
+              candidates={election.candidates}
+              hasVoted={false}
+              onVoteSuccess={(candidateId) => {
+                console.log('Vote submitted for:', candidateId);
+              }}
+            />
+          </div>
+        ) : (
+          <div class="bg-white rounded-lg shadow-md p-8">
+            <h2 class="text-2xl font-bold text-gray-900 mb-6">Candidates</h2>
+            <div class="space-y-4">
+              {election.candidates.map((candidate) => (
+                <div class="border border-gray-200 rounded-lg p-4">
+                  <h3 class="text-lg font-bold text-gray-900">{candidate.name}</h3>
+                  {candidate.party && (
+                    <p class="text-sm text-gray-600">{candidate.party}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <!-- Right Column: Real-time Results -->
+      <div>
+        <div class="bg-white rounded-lg shadow-md p-8">
+          <h2 class="text-2xl font-bold text-gray-900 mb-6">
+            {isClosed ? 'Final Results' : 'Live Results'}
+          </h2>
+          
+          <!-- React Component: Real-time Results with SSE/WebSocket -->
+          <RealtimeResults 
+            client:load
+            electionId={id}
+            initialCandidates={election.candidates}
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- Election Rules & Information -->
+    <div class="mt-8 bg-gray-50 rounded-lg p-8">
+      <h3 class="text-xl font-bold text-gray-900 mb-4">Election Rules</h3>
+      <ul class="space-y-2 text-gray-700">
+        <li class="flex items-start">
+          <svg class="w-5 h-5 text-green-500 mr-2 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+          </svg>
+          Each voter can cast only one vote
+        </li>
+        <li class="flex items-start">
+          <svg class="w-5 h-5 text-green-500 mr-2 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+          </svg>
+          Votes are final and cannot be changed after submission
+        </li>
+        <li class="flex items-start">
+          <svg class="w-5 h-5 text-green-500 mr-2 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+          </svg>
+          All votes are encrypted and securely stored
+        </li>
+        <li class="flex items-start">
+          <svg class="w-5 h-5 text-green-500 mr-2 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+          </svg>
+          Results are updated in real-time as votes are cast
+        </li>
+        <li class="flex items-start">
+          <svg class="w-5 h-5 text-green-500 mr-2 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+          </svg>
+          Vote anonymity is guaranteed - your vote cannot be traced back to you
+        </li>
+      </ul>
+    </div>
+
+    <!-- Back Link -->
+    <div class="mt-8">
+      <a 
+        href="/" 
+        class="inline-flex items-center text-blue-600 hover:text-blue-700 font-medium"
+      >
+        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+        </svg>
+        Back to Elections
+      </a>
+    </div>
+  </main>
+</Layout>
